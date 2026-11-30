@@ -229,6 +229,15 @@ def main() -> int:
         missing = REQUIRED_TAGS - parser.tags
         if missing:
             errors.append(f"{rel}: missing required tags: {', '.join(sorted(missing))}")
+        # Pages cannot set HTTP headers on GitHub Pages, so each page carries a CSP meta
+        # tag: first-party scripts/styles only, no inline code, no plugins, no <base> rewrite.
+        csp = 'http-equiv="Content-Security-Policy"'
+        if csp not in text or "script-src 'self'" not in text or "object-src 'none'" not in text:
+            errors.append(f"{rel}: missing the Content-Security-Policy meta tag")
+        if "unsafe-inline" in text or "unsafe-eval" in text:
+            errors.append(f"{rel}: CSP must not allow unsafe-inline/unsafe-eval")
+        if "<script>" in text or " onclick=" in text or " onload=" in text or " style=" in text:
+            errors.append(f"{rel}: inline script/handler/style would be blocked by the CSP")
 
         for attr, raw in parser.refs:
             parsed = urlparse(raw)
